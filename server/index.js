@@ -431,6 +431,9 @@ app.post('/api/visits', (req, res) => {
   if (!user) {
     return res.status(401).json({ error: 'Please sign in as a customer to request a flat visit.' });
   }
+  if (user.role === 'owner') {
+    return res.status(403).json({ error: 'Business owners cannot request customer site visits.' });
+  }
 
   const { propertyId, preferredDate, timeSlot, visitType, notes, customerPhone } = req.body || {};
   const property = db.properties.find((p) => p.id === propertyId);

@@ -5,6 +5,7 @@ import { formatPriceINR, formatPricePerSqFt } from '../utils/format.js';
 export default function PropertyCard({
   property,
   isWishlisted,
+  isOwner = false,
   onToggleWishlist,
   onViewDetails,
   onRequestVisit,
@@ -75,7 +76,10 @@ export default function PropertyCard({
           {extraAmenities > 0 && <span className="amenity-tag">+{extraAmenities} more</span>}
         </div>
 
-        <div className="property-actions">
+        <div
+          className="property-actions"
+          style={isOwner ? { gridTemplateColumns: '1fr' } : undefined}
+        >
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -84,14 +88,16 @@ export default function PropertyCard({
             <Eye size={15} />
             View Details
           </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => onRequestVisit(property)}
-          >
-            <Calendar size={15} />
-            Request Visit
-          </button>
+          {!isOwner && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onRequestVisit(property)}
+            >
+              <Calendar size={15} />
+              Request Visit
+            </button>
+          )}
         </div>
       </div>
     </article>

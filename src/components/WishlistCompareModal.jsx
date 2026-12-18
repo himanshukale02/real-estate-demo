@@ -5,6 +5,7 @@ import { formatPriceINR, formatPricePerSqFt } from '../utils/format.js';
 export default function WishlistCompareModal({
   isOpen,
   wishlistedProperties,
+  isOwner = false,
   onToggleWishlist,
   onRequestVisit,
   onViewDetails,
@@ -101,17 +102,19 @@ export default function WishlistCompareModal({
                             {prop.location}, {prop.city}
                           </div>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-                              onClick={() => {
-                                onClose();
-                                onRequestVisit(prop);
-                              }}
-                            >
-                              <Calendar size={13} />
-                              Visit
-                            </button>
+                            {!isOwner && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                onClick={() => {
+                                  onClose();
+                                  onRequestVisit(prop);
+                                }}
+                              >
+                                <Calendar size={13} />
+                                Visit
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"

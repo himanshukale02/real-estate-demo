@@ -32,7 +32,11 @@ export default function CustomerVisitsModal({
           {visits.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px 12px', color: 'var(--ink-muted)' }}>
               <CalendarCheck size={38} color="var(--accent)" style={{ margin: '0 auto 10px' }} />
-              <p style={{ margin: 0 }}>No visit requests yet. Click "Request Visit" on any flat to schedule one.</p>
+              <p style={{ margin: 0 }}>
+                {user?.role === 'owner'
+                  ? 'No customer visit requests yet.'
+                  : 'No visit requests yet. Click "Request Visit" on any flat to schedule one.'}
+              </p>
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 14 }}>

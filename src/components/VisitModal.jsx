@@ -114,6 +114,16 @@ export default function VisitModal({
                 Sign In to Continue Booking
               </button>
             </div>
+          ) : user.role === 'owner' ? (
+            <div style={{ textAlign: 'center', padding: '12px 6px' }}>
+              <p style={{ color: 'var(--ink-muted)', marginTop: 0 }}>
+                Site visit booking is only available for customer accounts. Manage incoming customer
+                visits from the Owner Console.
+              </p>
+              <button type="button" className="btn btn-primary" onClick={onClose}>
+                Close
+              </button>
+            </div>
           ) : submitted ? (
             <div style={{ textAlign: 'center', padding: '12px 4px' }}>
               <CheckCircle2 size={44} color="var(--success)" style={{ margin: '0 auto 10px' }} />

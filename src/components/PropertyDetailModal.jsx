@@ -5,6 +5,7 @@ import { formatPriceINR, formatPricePerSqFt } from '../utils/format.js';
 export default function PropertyDetailModal({
   property,
   isWishlisted,
+  isOwner = false,
   onToggleWishlist,
   onRequestVisit,
   onClose,
@@ -152,17 +153,19 @@ export default function PropertyDetailModal({
               </div>
 
               <div style={{ display: 'grid', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onClose();
-                    onRequestVisit(property);
-                  }}
-                >
-                  <Calendar size={16} />
-                  Request a Private Visit
-                </button>
+                {!isOwner && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      onClose();
+                      onRequestVisit(property);
+                    }}
+                  >
+                    <Calendar size={16} />
+                    Request a Private Visit
+                  </button>
+                )}
 
                 <button
                   type="button"

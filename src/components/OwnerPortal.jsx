@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
+  Calendar,
   CalendarCheck,
   CheckCircle2,
   PlusCircle,
@@ -8,6 +9,73 @@ import {
   Trash2,
 } from 'lucide-react';
 import { IMAGE_PRESETS, formatPriceINR } from '../utils/format.js';
+
+function VisitRequestCard({ visit, onUpdateVisitStatus }) {
+  return (
+    <div
+      style={{
+        background: 'var(--surface)',
+        border: '1px solid var(--border)',
+        borderRadius: 14,
+        padding: 16,
+        display: 'flex',
+        justifyContent: 'space-between',
+        gap: 16,
+        flexWrap: 'wrap',
+      }}
+    >
+      <div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+          <span className={`status-pill status-${visit.status}`}>{visit.status}</span>
+          <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>{visit.visitType}</span>
+        </div>
+        <div style={{ fontWeight: 700 }}>{visit.property?.title || 'Flat Listing'}</div>
+        <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 3 }}>
+          <strong>Customer:</strong> {visit.customerName} &bull; {visit.customerEmail} &bull;{' '}
+          {visit.customerPhone}
+        </div>
+        <div style={{ fontSize: 13, marginTop: 4 }}>
+          <strong>Scheduled:</strong> {visit.preferredDate} ({visit.timeSlot})
+        </div>
+        {visit.notes && (
+          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+            Note: {visit.notes}
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {visit.status !== 'Confirmed' && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onUpdateVisitStatus(visit.id, 'Confirmed')}
+          >
+            Confirm Tour
+          </button>
+        )}
+        {visit.status !== 'Completed' && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => onUpdateVisitStatus(visit.id, 'Completed')}
+          >
+            Complete
+          </button>
+        )}
+        {visit.status !== 'Cancelled' && (
+          <button
+            type="button"
+            className="btn btn-danger-soft btn-sm"
+            onClick={() => onUpdateVisitStatus(visit.id, 'Cancelled')}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const EMPTY_FORM = {
   title: '',
@@ -73,6 +141,27 @@ export default function OwnerPortal({
     }
   };
 
+  const upcomingVisits = useMemo(() => {
+    const today = new Date().toLocaleDateString('en-CA');
+    return visits
+      .filter(
+        (v) =>
+          (v.status === 'Confirmed' || v.status === 'Pending') &&
+          (v.preferredDate || '') >= today
+      )
+      .sort((a, b) => {
+        const dateCmp = (a.preferredDate || '').localeCompare(b.preferredDate || '');
+        if (dateCmp !== 0) return dateCmp;
+        return (a.timeSlot || '').localeCompare(b.timeSlot || '');
+      });
+  }, [visits]);
+
+  const confirmedUpcomingCount = useMemo(
+    () => upcomingVisits.filter((v) => v.status === 'Confirmed').length,
+    [upcomingVisits]
+  );
+  const pendingUpcomingCount = upcomingVisits.length - confirmedUpcomingCount;
+
   if (user?.role !== 'owner') return null;
 
   return (
@@ -90,6 +179,71 @@ export default function OwnerPortal({
               and confirm incoming customer tour requests directly.
             </p>
           </div>
+        </div>
+
+        <div
+          style={{
+            background: 'var(--bg)',
+            border: '1px solid var(--border)',
+            borderRadius: 18,
+            padding: 22,
+            marginBottom: 26,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              marginBottom: 14,
+            }}
+          >
+            <div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 20,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <Calendar size={18} color="var(--accent)" />
+                Upcoming Visits ({upcomingVisits.length})
+              </h3>
+              <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 4 }}>
+                {confirmedUpcomingCount} confirmed &bull; {pendingUpcomingCount} pending approval
+              </div>
+            </div>
+
+            {visits.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setActiveTab('visits')}
+              >
+                View All Visit Requests ({visits.length})
+              </button>
+            )}
+          </div>
+
+          {upcomingVisits.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 14 }}>
+              No upcoming visits scheduled yet.
+            </p>
+          ) : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {upcomingVisits.map((visit) => (
+                <VisitRequestCard
+                  key={visit.id}
+                  visit={visit}
+                  onUpdateVisitStatus={onUpdateVisitStatus}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div>
@@ -430,73 +584,11 @@ export default function OwnerPortal({
                   <p style={{ color: 'var(--ink-muted)' }}>No visit requests yet.</p>
                 ) : (
                   visits.map((visit) => (
-                    <div
+                    <VisitRequestCard
                       key={visit.id}
-                      style={{
-                        background: 'var(--bg)',
-                        border: '1px solid var(--border)',
-                        borderRadius: 14,
-                        padding: 16,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        gap: 16,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <div>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                          <span className={`status-pill status-${visit.status}`}>{visit.status}</span>
-                          <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                            {visit.visitType}
-                          </span>
-                        </div>
-                        <div style={{ fontWeight: 700 }}>
-                          {visit.property?.title || 'Flat Listing'}
-                        </div>
-                        <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 3 }}>
-                          <strong>Customer:</strong> {visit.customerName} &bull;{' '}
-                          {visit.customerEmail} &bull; {visit.customerPhone}
-                        </div>
-                        <div style={{ fontSize: 13, marginTop: 4 }}>
-                          <strong>Requested:</strong> {visit.preferredDate} ({visit.timeSlot})
-                        </div>
-                        {visit.notes && (
-                          <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
-                            Note: {visit.notes}
-                          </div>
-                        )}
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {visit.status !== 'Confirmed' && (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => onUpdateVisitStatus(visit.id, 'Confirmed')}
-                          >
-                            Confirm Tour
-                          </button>
-                        )}
-                        {visit.status !== 'Completed' && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => onUpdateVisitStatus(visit.id, 'Completed')}
-                          >
-                            Complete
-                          </button>
-                        )}
-                        {visit.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            className="btn btn-danger-soft btn-sm"
-                            onClick={() => onUpdateVisitStatus(visit.id, 'Cancelled')}
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                      visit={visit}
+                      onUpdateVisitStatus={onUpdateVisitStatus}
+                    />
                   ))
                 )}
               </div>

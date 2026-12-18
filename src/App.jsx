@@ -63,7 +63,17 @@ export default function App() {
   useEffect(() => {
     if (!toast) return undefined;
     const t = setTimeout(() => setToast(''), 3200);
-    return () => clearTimeout(t);
+    const isOwner = user?.role === 'owner';
+
+  const handleOpenVisit = (prop) => {
+    if (isOwner) {
+      showToast('Site visit requests are only available for customer accounts.');
+      return;
+    }
+    setVisitProperty(prop);
+  };
+
+  return () => clearTimeout(t);
   }, [toast]);
 
   const loadMetaAndCatalog = useCallback(async () => {
@@ -274,6 +284,16 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const isOwner = user?.role === 'owner';
+
+  const handleOpenVisit = (prop) => {
+    if (isOwner) {
+      showToast('Site visit requests are only available for customer accounts.');
+      return;
+    }
+    setVisitProperty(prop);
+  };
+
   return (
     <div>
       <Navbar
@@ -446,7 +466,8 @@ export default function App() {
                       isWishlisted={wishlistIds.includes(property.id)}
                       onToggleWishlist={handleToggleWishlist}
                       onViewDetails={(prop) => setSelectedProperty(prop)}
-                      onRequestVisit={(prop) => setVisitProperty(prop)}
+                      onRequestVisit={handleOpenVisit}
+                      isOwner={isOwner}
                     />
                   ))}
                 </div>
@@ -520,8 +541,9 @@ export default function App() {
       <PropertyDetailModal
         property={selectedProperty}
         isWishlisted={selectedProperty ? wishlistIds.includes(selectedProperty.id) : false}
+        isOwner={isOwner}
         onToggleWishlist={handleToggleWishlist}
-        onRequestVisit={(prop) => setVisitProperty(prop)}
+        onRequestVisit={handleOpenVisit}
         onClose={() => setSelectedProperty(null)}
       />
 
@@ -540,8 +562,9 @@ export default function App() {
       <WishlistCompareModal
         isOpen={wishlistOpen}
         wishlistedProperties={wishlistedProperties}
+        isOwner={isOwner}
         onToggleWishlist={handleToggleWishlist}
-        onRequestVisit={(prop) => setVisitProperty(prop)}
+        onRequestVisit={handleOpenVisit}
         onViewDetails={(prop) => setSelectedProperty(prop)}
         onClose={() => setWishlistOpen(false)}
       />
