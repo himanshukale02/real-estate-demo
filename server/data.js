@@ -4,7 +4,9 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'haven-real-estate')
+  : path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
 
 function hashPassword(password) {

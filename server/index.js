@@ -8,10 +8,30 @@ import { ALL_AMENITIES, ensureDb, hashPass, readDb, writeDb } from './data.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3001;
+const TOKEN_SECRET = process.env.SESSION_SECRET || 'haven-demo-session-secret';
 
 ensureDb();
 
 app.use(express.json({ limit: '4mb' }));
+
+function createSessionToken(userId) {
+  const nonce = crypto.randomBytes(12).toString('hex');
+  const payload = `${userId}.${nonce}`;
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('hex');
+  return `${payload}.${sig}`;
+}
+
+function verifyStatelessToken(token) {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [userId, nonce, sig] = parts;
+  const expected = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(`${userId}.${nonce}`)
+    .digest('hex');
+  if (sig.length !== expected.length) return null;
+  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? userId : null;
+}
 
 function sanitizeUser(user) {
   if (!user) return null;
@@ -23,7 +43,7 @@ function getAuthUser(req, db) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
   if (!token) return null;
-  const userId = db.sessions?.[token];
+  const userId = db.sessions?.[token] || verifyStatelessToken(token);
   if (!userId) return null;
   return db.users.find((u) => u.id === userId) || null;
 }
@@ -294,7 +314,7 @@ app.post('/api/auth/register', (req, res) => {
   };
 
   db.users.push(newUser);
-  const token = crypto.randomBytes(24).toString('hex');
+  const token = createSessionToken(newUser.id);
   db.sessions[token] = newUser.id;
   writeDb(db);
 
@@ -315,7 +335,7 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
 
-  const token = crypto.randomBytes(24).toString('hex');
+  const token = createSessionToken(user.id);
   db.sessions[token] = user.id;
   writeDb(db);
 
@@ -471,14 +491,18 @@ app.patch('/api/visits/:id', (req, res) => {
   res.json({ visit });
 });
 
-const distDir = path.join(__dirname, '..', 'dist');
-if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
-  app.get('*', (_req, res) => {
-    res.sendFile(path.join(distDir, 'index.html'));
+if (!process.env.VERCEL) {
+  const distDir = path.join(__dirname, '..', 'dist');
+  if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, () => {
+    console.log(`Haven Real Estate API listening on http://localhost:${PORT}`);
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`Haven Real Estate API listening on http://localhost:${PORT}`);
-});
+export default app;
