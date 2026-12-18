@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, CheckCircle2, Heart, MapPin, UserCheck, X } from 'lucide-react';
 import { formatPriceINR, formatPricePerSqFt } from '../utils/format.js';
 
@@ -10,7 +10,19 @@ export default function PropertyDetailModal({
   onRequestVisit,
   onClose,
 }) {
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [property?.id]);
+
   if (!property) return null;
+
+  const gallery =
+    Array.isArray(property.images) && property.images.length > 0
+      ? property.images
+      : [property.image];
+  const activeImage = gallery[activeImageIndex] || property.image;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -43,15 +55,55 @@ export default function PropertyDetailModal({
                   overflow: 'hidden',
                   border: '1px solid var(--border)',
                   aspectRatio: '16 / 10',
-                  marginBottom: 18,
+                  marginBottom: gallery.length > 1 ? 10 : 18,
                 }}
               >
                 <img
-                  src={property.image}
+                  src={activeImage}
                   alt={property.title}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               </div>
+
+              {gallery.length > 1 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 8,
+                    marginBottom: 18,
+                    overflowX: 'auto',
+                    paddingBottom: 2,
+                  }}
+                >
+                  {gallery.map((imgUrl, idx) => (
+                    <button
+                      key={`${imgUrl.slice(0, 32)}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveImageIndex(idx)}
+                      style={{
+                        padding: 0,
+                        border:
+                          idx === activeImageIndex
+                            ? '2px solid var(--accent)'
+                            : '1px solid var(--border)',
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        width: 72,
+                        height: 52,
+                        flexShrink: 0,
+                        cursor: 'pointer',
+                        background: 'var(--bg)',
+                      }}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${property.title} view ${idx + 1}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <h4 style={{ margin: '0 0 8px', fontSize: 16 }}>About This Residence</h4>
               <p style={{ margin: '0 0 20px', color: 'var(--ink-muted)', fontSize: 14.5 }}>
@@ -148,7 +200,7 @@ export default function PropertyDetailModal({
                 <UserCheck size={18} color="var(--accent)" />
                 <div style={{ fontSize: 13 }}>
                   <div style={{ fontWeight: 700 }}>{property.ownerName || 'Haven Estates Direct'}</div>
-                  <div style={{ color: 'var(--ink-muted)' }}>Direct Owner Sale &bull; Zero Brokerage</div>
+                  <div style={{ color: 'var(--ink-muted)' }}>Direct Developer Sale &bull; Zero Brokerage</div>
                 </div>
               </div>
 

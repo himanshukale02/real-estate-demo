@@ -160,7 +160,7 @@ app.post('/api/properties', (req, res) => {
   const db = readDb();
   const user = getAuthUser(req, db);
   if (!user || user.role !== 'owner') {
-    return res.status(403).json({ error: 'Only the business owner can add flats for sale.' });
+    return res.status(403).json({ error: 'Only the developer can add flats for sale.' });
   }
 
   const {
@@ -178,6 +178,7 @@ app.post('/api/properties', (req, res) => {
     featured,
     amenities,
     image,
+    images,
     description,
   } = req.body || {};
 
@@ -192,6 +193,12 @@ app.post('/api/properties', (req, res) => {
   if (Number.isNaN(numPrice) || numPrice <= 0 || Number.isNaN(numArea) || numArea <= 0) {
     return res.status(400).json({ error: 'Price and area must be positive numbers.' });
   }
+
+  const normalizedImages = Array.isArray(images)
+    ? images.map((img) => String(img || '').trim()).filter(Boolean).slice(0, 6)
+    : [];
+  const primaryImage = image?.trim() || normalizedImages[0] || '/images/flat-bandra-2bhk.jpg';
+  const finalImages = normalizedImages.length > 0 ? normalizedImages : [primaryImage];
 
   const newProperty = {
     id: `prop-${crypto.randomUUID().slice(0, 8)}`,
@@ -209,7 +216,8 @@ app.post('/api/properties', (req, res) => {
     featured: Boolean(featured),
     status: 'Available',
     amenities: Array.isArray(amenities) ? amenities : [],
-    image: image?.trim() || '/images/flat-bandra-2bhk.jpg',
+    image: primaryImage,
+    images: finalImages,
     description:
       description?.trim() ||
       `Well-ventilated ${bhk.trim()} flat situated in ${location.trim()}, ${city.trim()} with modern finishes and curated amenities.`,
@@ -227,7 +235,7 @@ app.patch('/api/properties/:id', (req, res) => {
   const db = readDb();
   const user = getAuthUser(req, db);
   if (!user || user.role !== 'owner') {
-    return res.status(403).json({ error: 'Business owner authorization required.' });
+    return res.status(403).json({ error: 'Developer authorization required.' });
   }
 
   const idx = db.properties.findIndex((p) => p.id === req.params.id);
@@ -251,6 +259,7 @@ app.patch('/api/properties/:id', (req, res) => {
     'status',
     'amenities',
     'image',
+    'images',
     'description',
   ];
 
@@ -271,7 +280,7 @@ app.delete('/api/properties/:id', (req, res) => {
   const db = readDb();
   const user = getAuthUser(req, db);
   if (!user || user.role !== 'owner') {
-    return res.status(403).json({ error: 'Business owner authorization required.' });
+    return res.status(403).json({ error: 'Developer authorization required.' });
   }
 
   const before = db.properties.length;
@@ -432,7 +441,7 @@ app.post('/api/visits', (req, res) => {
     return res.status(401).json({ error: 'Please sign in as a customer to request a flat visit.' });
   }
   if (user.role === 'owner') {
-    return res.status(403).json({ error: 'Business owners cannot request customer site visits.' });
+    return res.status(403).json({ error: 'Developers cannot request customer site visits.' });
   }
 
   const { propertyId, preferredDate, timeSlot, visitType, notes, customerPhone } = req.body || {};

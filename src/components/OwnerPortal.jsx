@@ -1,16 +1,53 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Calendar,
   CalendarCheck,
   CheckCircle2,
+  History,
+  ImagePlus,
+  Link2,
   PlusCircle,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import { IMAGE_PRESETS, formatPriceINR } from '../utils/format.js';
 
+const MAX_UPLOAD_IMAGES = 5;
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error(`"${file.name}" is not a valid image file.`));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read "${file.name}".`));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error(`Could not decode "${file.name}".`));
+      img.onload = () => {
+        const maxDim = 1200;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function VisitRequestCard({ visit, onUpdateVisitStatus }) {
+  const isActionable = visit.status === 'Pending' || visit.status === 'Confirmed';
+
   return (
     <div
       style={{
@@ -44,26 +81,24 @@ function VisitRequestCard({ visit, onUpdateVisitStatus }) {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {visit.status !== 'Confirmed' && (
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => onUpdateVisitStatus(visit.id, 'Confirmed')}
-          >
-            Confirm Tour
-          </button>
-        )}
-        {visit.status !== 'Completed' && (
+      {isActionable && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {visit.status !== 'Confirmed' && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => onUpdateVisitStatus(visit.id, 'Confirmed')}
+            >
+              Confirm Tour
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => onUpdateVisitStatus(visit.id, 'Completed')}
           >
-            Complete
+            Mark Complete
           </button>
-        )}
-        {visit.status !== 'Cancelled' && (
           <button
             type="button"
             className="btn btn-danger-soft btn-sm"
@@ -71,8 +106,8 @@ function VisitRequestCard({ visit, onUpdateVisitStatus }) {
           >
             Cancel
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -91,6 +126,7 @@ const EMPTY_FORM = {
   possession: 'Ready to Move',
   featured: true,
   image: IMAGE_PRESETS[0].url,
+  images: [],
   amenities: ['Covered Parking', '24/7 Security', 'High-Speed Elevator', 'Power Backup'],
   description: '',
 };
@@ -107,8 +143,11 @@ export default function OwnerPortal({
 }) {
   const [activeTab, setActiveTab] = useState('add');
   const [form, setForm] = useState(EMPTY_FORM);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [uploadingImages, setUploadingImages] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const fileInputRef = useRef(null);
 
   const toggleAmenity = (amenity) => {
     setForm((prev) => ({
@@ -119,17 +158,70 @@ export default function OwnerPortal({
     }));
   };
 
+  const handleFileUpload = async (e) => {
+    const selected = Array.from(e.target.files || []);
+    if (selected.length === 0) return;
+
+    const remaining = MAX_UPLOAD_IMAGES - form.images.length;
+    if (remaining <= 0) {
+      setFeedback({ type: 'error', text: `You can attach up to ${MAX_UPLOAD_IMAGES} photos per flat.` });
+      e.target.value = '';
+      return;
+    }
+
+    setFeedback({ type: '', text: '' });
+    setUploadingImages(true);
+    try {
+      const processed = await Promise.all(selected.slice(0, remaining).map(compressImageFile));
+      setForm((prev) => ({
+        ...prev,
+        images: [...prev.images, ...processed],
+      }));
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message || 'Could not process selected image(s).' });
+    } finally {
+      setUploadingImages(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+    if (form.images.length >= MAX_UPLOAD_IMAGES) {
+      setFeedback({ type: 'error', text: `You can attach up to ${MAX_UPLOAD_IMAGES} photos per flat.` });
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      images: [...prev.images, trimmed],
+    }));
+    setImageUrlInput('');
+  };
+
+  const handleRemoveImage = (indexToRemove) => {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, idx) => idx !== indexToRemove),
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFeedback({ type: '', text: '' });
     setSaving(true);
     try {
+      const finalImages = form.images.length > 0 ? form.images : [form.image];
       await onAddProperty({
         ...form,
+        image: finalImages[0],
+        images: finalImages,
         price: Number(form.price),
         areaSqFt: Number(form.areaSqFt),
       });
       setForm(EMPTY_FORM);
+      setImageUrlInput('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setFeedback({
         type: 'success',
         text: 'Flat published! Customers can now filter, wishlist, and request visits for it.',
@@ -141,20 +233,29 @@ export default function OwnerPortal({
     }
   };
 
+  const activeVisits = useMemo(
+    () => visits.filter((v) => v.status === 'Confirmed' || v.status === 'Pending'),
+    [visits]
+  );
+
+  const pastVisits = useMemo(
+    () =>
+      visits
+        .filter((v) => v.status === 'Completed' || v.status === 'Cancelled')
+        .sort((a, b) => (b.preferredDate || '').localeCompare(a.preferredDate || '')),
+    [visits]
+  );
+
   const upcomingVisits = useMemo(() => {
     const today = new Date().toLocaleDateString('en-CA');
-    return visits
-      .filter(
-        (v) =>
-          (v.status === 'Confirmed' || v.status === 'Pending') &&
-          (v.preferredDate || '') >= today
-      )
+    return activeVisits
+      .filter((v) => (v.preferredDate || '') >= today)
       .sort((a, b) => {
         const dateCmp = (a.preferredDate || '').localeCompare(b.preferredDate || '');
         if (dateCmp !== 0) return dateCmp;
         return (a.timeSlot || '').localeCompare(b.timeSlot || '');
       });
-  }, [visits]);
+  }, [activeVisits]);
 
   const confirmedUpcomingCount = useMemo(
     () => upcomingVisits.filter((v) => v.status === 'Confirmed').length,
@@ -171,7 +272,7 @@ export default function OwnerPortal({
           <div>
             <div className="eyebrow" style={{ marginBottom: 10 }}>
               <Building2 size={14} />
-              Business Owner Console
+              Developer Console
             </div>
             <h2>Add Flats &amp; Manage Your Property Inventory</h2>
             <p className="section-subtitle">
@@ -218,15 +319,26 @@ export default function OwnerPortal({
               </div>
             </div>
 
-            {visits.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setActiveTab('visits')}
-              >
-                View All Visit Requests ({visits.length})
-              </button>
-            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {activeVisits.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveTab('visits')}
+                >
+                  Active Requests ({activeVisits.length})
+                </button>
+              )}
+              {pastVisits.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setActiveTab('past-visits')}
+                >
+                  Past Visits ({pastVisits.length})
+                </button>
+              )}
+            </div>
           </div>
 
           {upcomingVisits.length === 0 ? (
@@ -269,7 +381,15 @@ export default function OwnerPortal({
                 onClick={() => setActiveTab('visits')}
               >
                 <CalendarCheck size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                Customer Visit Requests ({visits.length})
+                Active Visit Requests ({activeVisits.length})
+              </button>
+              <button
+                type="button"
+                className={`tab-btn ${activeTab === 'past-visits' ? 'active' : ''}`}
+                onClick={() => setActiveTab('past-visits')}
+              >
+                <History size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                Past Visits ({pastVisits.length})
               </button>
             </div>
 
@@ -442,7 +562,7 @@ export default function OwnerPortal({
                     </div>
 
                     <div className="form-field">
-                      <label htmlFor="prop-image-preset">Property Photo Preset</label>
+                      <label htmlFor="prop-image-preset">Fallback Demo Photo</label>
                       <select
                         id="prop-image-preset"
                         className="field-select"
@@ -455,6 +575,133 @@ export default function OwnerPortal({
                           </option>
                         ))}
                       </select>
+                    </div>
+
+                    <div className="form-field full-span">
+                      <label htmlFor="prop-image-upload">
+                        Property Photos (Upload up to {MAX_UPLOAD_IMAGES} images or add by URL)
+                      </label>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          marginBottom: 10,
+                        }}
+                      >
+                        <input
+                          ref={fileInputRef}
+                          id="prop-image-upload"
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleFileUpload}
+                          style={{ display: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={uploadingImages || form.images.length >= MAX_UPLOAD_IMAGES}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <ImagePlus size={15} />
+                          {uploadingImages ? 'Processing Photos...' : 'Upload Property Images'}
+                        </button>
+
+                        <div style={{ display: 'flex', gap: 6, flex: 1, minWidth: 220 }}>
+                          <input
+                            type="url"
+                            className="field-input"
+                            placeholder="Or paste an image URL (https://...)"
+                            value={imageUrlInput}
+                            onChange={(e) => setImageUrlInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddImageUrl();
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={handleAddImageUrl}
+                            disabled={!imageUrlInput.trim() || form.images.length >= MAX_UPLOAD_IMAGES}
+                          >
+                            <Link2 size={14} />
+                            Add URL
+                          </button>
+                        </div>
+                      </div>
+
+                      {form.images.length > 0 ? (
+                        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                          {form.images.map((imgSrc, idx) => (
+                            <div
+                              key={`${imgSrc.slice(0, 24)}-${idx}`}
+                              style={{
+                                position: 'relative',
+                                width: 112,
+                                height: 82,
+                                borderRadius: 10,
+                                overflow: 'hidden',
+                                border: '1px solid var(--border)',
+                                background: 'var(--surface)',
+                              }}
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={`Uploaded preview ${idx + 1}`}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
+                              {idx === 0 && (
+                                <span
+                                  style={{
+                                    position: 'absolute',
+                                    left: 6,
+                                    bottom: 6,
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    padding: '2px 6px',
+                                    borderRadius: 999,
+                                    background: 'rgba(17, 24, 39, 0.78)',
+                                    color: '#fff',
+                                  }}
+                                >
+                                  Cover
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveImage(idx)}
+                                aria-label={`Remove photo ${idx + 1}`}
+                                style={{
+                                  position: 'absolute',
+                                  top: 5,
+                                  right: 5,
+                                  width: 22,
+                                  height: 22,
+                                  borderRadius: '50%',
+                                  border: 'none',
+                                  background: 'rgba(17, 24, 39, 0.75)',
+                                  color: '#fff',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <X size={13} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                          No custom photos added yet — the fallback demo photo above will be used
+                          unless you upload or add image URLs.
+                        </div>
+                      )}
                     </div>
 
                     <div className="form-field full-span">
@@ -580,10 +827,30 @@ export default function OwnerPortal({
 
             {activeTab === 'visits' && (
               <div style={{ display: 'grid', gap: 12 }}>
-                {visits.length === 0 ? (
-                  <p style={{ color: 'var(--ink-muted)' }}>No visit requests yet.</p>
+                {activeVisits.length === 0 ? (
+                  <p style={{ color: 'var(--ink-muted)' }}>
+                    No active visit requests. Completed and cancelled tours are in Past Visits.
+                  </p>
                 ) : (
-                  visits.map((visit) => (
+                  activeVisits.map((visit) => (
+                    <VisitRequestCard
+                      key={visit.id}
+                      visit={visit}
+                      onUpdateVisitStatus={onUpdateVisitStatus}
+                    />
+                  ))
+                )}
+              </div>
+            )}
+
+            {activeTab === 'past-visits' && (
+              <div style={{ display: 'grid', gap: 12 }}>
+                {pastVisits.length === 0 ? (
+                  <p style={{ color: 'var(--ink-muted)' }}>
+                    No past visits yet. Completed or cancelled visits will appear here.
+                  </p>
+                ) : (
+                  pastVisits.map((visit) => (
                     <VisitRequestCard
                       key={visit.id}
                       visit={visit}

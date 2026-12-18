@@ -53,7 +53,7 @@ export default function Navbar({
           {user?.role === 'owner' && (
             <button type="button" className="nav-link" onClick={onJumpOwner}>
               <PlusCircle size={16} />
-              Owner Console
+              Developer Console
             </button>
           )}
         </nav>
@@ -86,7 +86,7 @@ export default function Navbar({
                     color: user.role === 'owner' ? 'var(--warm)' : 'var(--accent)',
                   }}
                 >
-                  {user.role === 'owner' ? 'Business Owner' : 'Customer'}
+                  {user.role === 'owner' ? 'Developer' : 'Customer'}
                 </span>
               </div>
               <button type="button" className="btn btn-secondary btn-sm" onClick={onLogout}>

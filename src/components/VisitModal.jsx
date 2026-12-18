@@ -118,7 +118,7 @@ export default function VisitModal({
             <div style={{ textAlign: 'center', padding: '12px 6px' }}>
               <p style={{ color: 'var(--ink-muted)', marginTop: 0 }}>
                 Site visit booking is only available for customer accounts. Manage incoming customer
-                visits from the Owner Console.
+                visits from the Developer Console.
               </p>
               <button type="button" className="btn btn-primary" onClick={onClose}>
                 Close

@@ -210,7 +210,7 @@ export default function App() {
     setUser(activeUser);
     setAuthModal({ open: false, mode: 'login' });
     await loadVisits();
-    showToast(`Signed in as ${activeUser.name} (${activeUser.role})`);
+    showToast(`Signed in as ${activeUser.name} (${activeUser.role === 'owner' ? 'developer' : activeUser.role})`);
 
     if (pendingVisitProperty) {
       setVisitProperty(pendingVisitProperty);
@@ -533,7 +533,7 @@ export default function App() {
           </div>
           <div>
             Demo Customer: <code>priya@example.com</code> / <code>customer123</code> &bull;
-            Business Owner: <code>owner@havenestates.in</code> / <code>owner123</code>
+            Developer: <code>owner@havenestates.in</code> / <code>owner123</code>
           </div>
         </div>
       </footer>

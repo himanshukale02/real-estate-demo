@@ -188,7 +188,7 @@ export default function AuthModal({ isOpen, initialMode = 'login', onAuth, onClo
                 disabled={loading}
                 onClick={() => quickLogin('owner@havenestates.in', 'owner123')}
               >
-                Business Owner
+                Demo Developer
               </button>
             </div>
           </div>
